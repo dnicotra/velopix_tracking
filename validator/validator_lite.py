@@ -1,4 +1,4 @@
-from typing import List, Dict, Optional, Any
+from typing import List, Dict, Optional, Any, Tuple
 from event_model.event_model import track, hit
 import argparse
 import errno
@@ -64,7 +64,7 @@ class MCParticle:
         s = f"MCParticle {self.pkey}:\n"
         s += f"\tpid:\t{self.pid}"
         s += f"\tp:\t{self.p}"
-        s += f"\tp:\t{self.pt}"
+        s += f"\tpt:\t{self.pt}"
         s += f"\teta:\t{self.eta}"
         s += f"\tphi:\t{self.phi}\n"
         s += f"\tislong:\t{self.islong}"
@@ -126,7 +126,7 @@ class Efficiency:
         self.n_reco += len(reconstructed(p2t))
         self.recoeff.append(1.*self.n_reco/self.n_particles)
         self.n_clones += sum([len(t)-1 for t in list(clones(t2p).values())])
-        hit_eff = hit_efficinecy(t2p, event.hit_to_mcp, event.mcp_to_hits)
+        hit_eff = hit_efficiency(t2p, event.hit_to_mcp, event.mcp_to_hits)
         purities = [pp[0] for _, pp in iter(t2p.items()) if pp[1] is not None]
         self.n_pure +=np.sum(purities)
         self.n_heff +=np.sum(list(hit_eff.values()))
@@ -158,7 +158,7 @@ class Efficiency:
     def __repr__(self) -> str:
         return f"{self.__class__}({self.__dict__!r})"
 
-def update_efficiencies(eff, event, tracks, weights, label, cond):
+def update_efficiencies(eff: Optional[Efficiency], event: validator_event, tracks: List[track], weights: np.ndarray, label: str, cond) -> Optional[Efficiency]:
     #t2p_filtered = {t:(w,p) for t,(w,p) in t2p.iteritems() if (p is None) or cond(p)}
     particles_filtered = {p for p in event.particles if cond(p)}
     pidx_filtered = [-1]
@@ -175,7 +175,7 @@ def update_efficiencies(eff, event, tracks, weights, label, cond):
 
     return eff
 
-def comp_weights(tracks, event):
+def comp_weights(tracks: List[track], event: validator_event) -> np.ndarray:
     """
     Compute w(t,p)
     The fraction of hits a particle p contributes to all hits of a track t.
@@ -198,7 +198,7 @@ def comp_weights(tracks, event):
             w[i,j] = float(nhits_from_p)/nhits
     return w
 
-def hit_purity(tracks, particles, weights):
+def hit_purity(tracks: List[track], particles: tuple, weights: np.ndarray) -> Tuple[Dict[track, Tuple[float, Optional[MCParticle]]], Dict[MCParticle, Tuple[float, Optional[track]]]]:
     """
     Construct purity and reconstruction tables
     This function generates two dicts. The first stores the purities for all
@@ -234,7 +234,7 @@ def hit_purity(tracks, particles, weights):
             p2t[particles[i]] = (wtp, None)
     return t2p, p2t
 
-def hit_efficinecy(t2p, hit_to_mcp, mcp_to_hits):
+def hit_efficiency(t2p: Dict[track, Tuple[float, Optional[MCParticle]]], hit_to_mcp: Dict[hit, List[MCParticle]], mcp_to_hits: Dict[MCParticle, List[hit]]) -> Dict[Tuple[track, MCParticle], float]:
     """
     Hit efficiency for associated tracks.
     Calculate the hit efficiency for pairs of tracks and their associated
@@ -245,16 +245,16 @@ def hit_efficinecy(t2p, hit_to_mcp, mcp_to_hits):
     hit_to_mcp -- hit to MC particles dictionary from event data structure
     mcp_to_hits -- MC particle to hits dictionary from event data structure
     """
-    hit_eff = {}
-    for track, (_, particle) in iter(t2p.items()):
+    hit_eff: Dict[Tuple[track, MCParticle], float] = {}
+    for track_obj, (_, particle) in t2p.items():
         if particle is None:
             continue
         # for each track that is associated to a particle
 
         # number of hits from particle on track
-        hits_p_on_t = sum([hit_to_mcp[h].count(particle) for h in track.hits])
+        hits_p_on_t = sum([hit_to_mcp[h].count(particle) for h in track_obj.hits])
         # # hits from p on t / total # hits from p
-        hit_eff[(track, particle)] = float(hits_p_on_t)/len(mcp_to_hits[particle])
+        hit_eff[(track_obj, particle)] = float(hits_p_on_t)/len(mcp_to_hits[particle])
     return hit_eff
 
 

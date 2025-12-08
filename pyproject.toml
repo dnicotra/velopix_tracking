@@ -30,7 +30,7 @@ dev = [
 ]
 
 [project.scripts]
-velopix-track = "velopix_tracking.run_track_reconstruction:main"
+velopix-track = "run_track_reconstruction:main"
 
 [build-system]
 requires = ["setuptools>=61.0", "wheel"]

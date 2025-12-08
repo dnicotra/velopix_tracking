@@ -1,26 +1,27 @@
 import sys
+from typing import List, Dict, Tuple, Optional
 sys.path.append("../")
 
-import validator_lite as vl
+import validator.validator_lite as vl
 import json
-from event_model import *
+from event_model.event_model import event, track, hit, module
 
 # Constants
 max_scatter = 0.1
 
 # Merge modules two by two
-def merge_module_pairs(ev):
-  module_pairs = []
+def merge_module_pairs(ev: event) -> List[module]:
+  module_pairs: List[module] = []
   for m0, m1 in zip(ev.modules[0::2], ev.modules[1::2]):
     module_pairs.append(
-      module(m0.module_number / 2,
+      module(int(m0.module_number // 2),
       m0.z,
       m0.hit_start_index,
       m1.hit_end_index - m0.hit_start_index,
       m0._module__global_hits))
   return module_pairs
 
-def calculate_scatter(h0, h1, h2):
+def calculate_scatter(h0: hit, h1: hit, h2: hit) -> float:
   td = 1.0 / (h1.z - h0.z)
   txn = h1.x - h0.x
   tyn = h1.y - h0.y
@@ -35,8 +36,8 @@ def calculate_scatter(h0, h1, h2):
 
   return dx * dx + dy * dy
 
-def check_best_triplets(m0, m1, m2):
-  best_triplets = []
+def check_best_triplets(m0: module, m1: module, m2: module) -> List[Tuple[hit, hit, hit, float]]:
+  best_triplets: List[Tuple[hit, hit, hit, float]] = []
   for h0 in m0.hits():
     for h1 in m1.hits():
       best_h2 = hit(0, 0, 0, -1)
@@ -50,16 +51,16 @@ def check_best_triplets(m0, m1, m2):
         best_triplets.append((h0, h1, best_h2, best_scatter))
   return best_triplets
 
-def generate_compatible_triplets(module_pairs):
-  compatible_triplets_trie = [None] * 26
+def generate_compatible_triplets(module_pairs: List[module]) -> List[Optional[Dict[hit, Dict[hit, Tuple[hit, float]]]]]:
+  compatible_triplets_trie: List[Optional[Dict[hit, Dict[hit, Tuple[hit, float]]]]] = [None] * 26
   for m0, m1 in zip(reversed(module_pairs[2:]), reversed(module_pairs[1:-1])):
-    compatible_triplets_module = {}
-    compatible_triplets = []
+    compatible_triplets_module: Dict[hit, Dict[hit, Tuple[hit, float]]] = {}
+    compatible_triplets: List[Tuple[hit, hit, hit, float]] = []
     m2 = m1.module_number - 1
     compatible_triplets += check_best_triplets(m0, m1, module_pairs[m2])
     # Iterate compatible_triplets and generate a trie from it
     for h0, h1, h2, scatter in compatible_triplets:
-      if h0 not in compatible_triplets_module.keys():
+      if h0 not in compatible_triplets_module:
         compatible_triplets_module[h0] = {}
       compatible_triplets_module[h0][h1] = (h2, scatter)
     compatible_triplets_trie[m0.module_number] = compatible_triplets_module
