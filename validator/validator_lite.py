@@ -1,3 +1,5 @@
+from typing import List, Dict, Optional, Any, Tuple, Callable
+from dataclasses import dataclass, field
 from event_model.event_model import track, hit
 import argparse
 import errno
@@ -6,82 +8,95 @@ import numpy as np
 import itertools
 
 
-class validator_event(object):
+class validator_event:
     """A SOA datastructure for events"""
-    def __init__(self, module_prefix_sum, hit_Xs, hit_Ys, hit_Zs, hits, mcp_to_hits=None):
-        self.module_prefix_sum = module_prefix_sum
-        self.hit_Xs, self.hit_Ys, self.hit_Zs = hit_Xs, hit_Ys, hit_Zs
-        self.hits = hits
-        self.mcp_to_hits = mcp_to_hits
-        self.hit_to_mcp = None
-        self.particles = None
+    def __init__(self, module_prefix_sum: List[int], hit_Xs: List[float], hit_Ys: List[float], 
+                 hit_Zs: List[float], hits: List[hit], mcp_to_hits: Optional[Dict[Any, List[hit]]] = None) -> None:
+        self.module_prefix_sum: List[int] = module_prefix_sum
+        self.hit_Xs: List[float] = hit_Xs
+        self.hit_Ys: List[float] = hit_Ys
+        self.hit_Zs: List[float] = hit_Zs
+        self.hits: List[hit] = hits
+        self.mcp_to_hits: Optional[Dict[Any, List[hit]]] = mcp_to_hits
+        self.hit_to_mcp: Optional[Dict[hit, List[Any]]] = None
+        self.particles: Optional[List[Any]] = None
         if self.mcp_to_hits is not None:
             self.particles = list(self.mcp_to_hits.keys())
-            self.hit_to_mcp = {h:[] for h in self.hits}
-            for mcp,mhits in iter(mcp_to_hits.items()):
+            self.hit_to_mcp = {h: [] for h in self.hits}
+            for mcp, mhits in self.mcp_to_hits.items():
                 for h in mhits:
                     self.hit_to_mcp[h].append(mcp)
 
-    def get_hit(self, hit_id):
+    def get_hit(self, hit_id: int) -> hit:
         return self.hits[hit_id]
 
 
-class MCParticle(object):
-    """Store information about a Monte-Carlo simulation particle"""
-
-    def __init__(self, pkey, pid, p, pt, eta, phi, charge, velohits):
-        """Construct a new particle from
-
-        its numeric key (arbitrary integer used in input file)
-        its pID (integer providing information on the particle type)
-        its p, pt, eta and phi parameters
-        its assocated velopixel hits"""
-        self.pkey = pkey
-        self.pid = pid
-        self.velohits = velohits
-        self.p = p
-        self.pt = pt
-        self.eta = eta
-        self.phi = phi
-        self.charge = charge
-
-        # flags - set them directly after initializing the object
-        self.islong = False
-        self.isdown = False
-        self.isvelo = False
-        self.isut = False
-        self.hasScifi = False
-        self.strange = False
-        self.fromb = False
-        self.fromcharm = False
+@dataclass(eq=False)
+class MCParticle:
+    """Store information about a Monte-Carlo simulation particle
+    
+    Attributes:
+        pkey: Numeric key (arbitrary integer used in input file)
+        pid: Integer providing information on the particle type
+        p: Momentum
+        pt: Transverse momentum
+        eta: Pseudorapidity
+        phi: Azimuthal angle
+        charge: Particle charge
+        velohits: Associated velopixel hits
+    """
+    pkey: int
+    pid: int
+    p: float
+    pt: float
+    eta: float
+    phi: float
+    charge: int
+    velohits: List[hit] = field(default_factory=list)
+    
+    # flags - set them directly after initializing the object
+    islong: bool = False
+    isdown: bool = False
+    isvelo: bool = False
+    isut: bool = False
+    hasScifi: bool = False
+    strange: bool = False
+    fromb: bool = False
+    fromcharm: bool = False
+    over5: bool = field(default=False, init=False)
+    
+    def __post_init__(self) -> None:
         self.over5 = abs(self.p) > 5000.
+    
+    def __hash__(self) -> int:
+        return hash(self.pkey)
 
-    def __str__(self):
-        s = "MCParticle %d:\n"%self.pkey
-        s += "\tpid:\t%d"%(self.pid)
-        s += "\tp:\t%g"%(self.p)
-        s += "\tp:\t%g"%(self.pt)
-        s += "\teta:\t%g"%(self.eta)
-        s += "\tphi:\t%g\n"%(self.phi)
-        s += "\tislong:\t%r"%(self.islong)
-        s += "\tisdown:\t%r"%(self.isdown)
-        s += "\tisvelo:\t%r"%(self.isvelo)
-        s += "\tisut:\t%r\n"%(self.isut)
-        s += "\tfromstrange:\t%r"%(self.strange)
-        s += "\tfromb:\t%r"%(self.fromb)
-        s += "\tfromcharm:\t%r"%(self.fromcharm)
-        s += "\nhits:"+str(self.velohits)
+    def __str__(self) -> str:
+        s = f"MCParticle {self.pkey}:\n"
+        s += f"\tpid:\t{self.pid}"
+        s += f"\tp:\t{self.p}"
+        s += f"\tpt:\t{self.pt}"
+        s += f"\teta:\t{self.eta}"
+        s += f"\tphi:\t{self.phi}\n"
+        s += f"\tislong:\t{self.islong}"
+        s += f"\tisdown:\t{self.isdown}"
+        s += f"\tisvelo:\t{self.isvelo}"
+        s += f"\tisut:\t{self.isut}\n"
+        s += f"\tfromstrange:\t{self.strange}"
+        s += f"\tfromb:\t{self.fromb}"
+        s += f"\tfromcharm:\t{self.fromcharm}"
+        s += f"\nhits:{self.velohits}"
         return s
 
-    def __repr__(self):
-        return "%s(%r)" % (self.__class__, self.__dict__)
+    def __repr__(self) -> str:
+        return f"{self.__class__}({self.__dict__!r})"
 
 
-def parse_json_data(json_data):
-    hits = []
+def parse_json_data(json_data: Dict[str, Any]) -> validator_event:
+    hits: List[hit] = []
     for hid, (x, y, z) in enumerate(zip(json_data["x"], json_data["y"], json_data["z"])):
-        hits.append(hit(x, y, z, hid))
-    mcp_to_hits = {}
+        hits.append(hit(x=x, y=y, z=z, id=hid))
+    mcp_to_hits: Dict[MCParticle, List[hit]] = {}
     if json_data["montecarlo"]:
         description = json_data["montecarlo"]["description"]
         particles = json_data["montecarlo"]["particles"]
@@ -92,11 +107,11 @@ def parse_json_data(json_data):
             mcp.islong, mcp.isdown, mcp.isvelo, mcp.isut, mcp.hasScifi = d.get("isLong", 0), d.get("isDown", 0), d.get("hasVelo", 1), d.get("hasUT", 0), d.get("hasScifi", 0)
             mcp.strange, mcp.fromb, mcp.fromcharm = d.get("fromStrangeDecay", 0), d.get("fromBeautyDecay", 0), d.get("fromCharmDecay", 0)
             mcp_to_hits[mcp] = trackhits
-    return validator_event (json_data["module_prefix_sum"], json_data["x"], json_data["y"], json_data["z"], hits, mcp_to_hits)
+    return validator_event(json_data["module_prefix_sum"], json_data["x"], json_data["y"], json_data["z"], hits, mcp_to_hits)
 
-class Efficiency(object):
+class Efficiency:
 
-    def __init__(self, t2p, p2t, particles, event, label):
+    def __init__(self, t2p: Dict[track, Any], p2t: Dict[MCParticle, Any], particles: List[MCParticle], event: validator_event, label: str) -> None:
         self.label = label
         self.n_particles = 0
         self.n_reco = 0
@@ -116,14 +131,14 @@ class Efficiency(object):
         self.avg_hiteff = 0.0
         self.add_event(t2p, p2t, particles, event)
 
-    def add_event(self, t2p, p2t, particles, event):
+    def add_event(self, t2p: Dict[track, Tuple[float, Optional[MCParticle]]], p2t: Dict[MCParticle, Tuple[float, Optional[track]]], particles: Tuple[MCParticle, ...], event: validator_event) -> None:
         self.n_events += 1
         self.n_particles += len(particles)
         self.n_reco += len(reconstructed(p2t))
         self.recoeff.append(1.*self.n_reco/self.n_particles)
         self.n_clones += sum([len(t)-1 for t in list(clones(t2p).values())])
-        hit_eff = hit_efficinecy(t2p, event.hit_to_mcp, event.mcp_to_hits)
-        purities = [pp[0] for _, pp in iter(t2p.items()) if pp[1] is not None]
+        hit_eff = hit_efficiency(t2p, event.hit_to_mcp, event.mcp_to_hits)
+        purities = [pp[0] for _, pp in t2p.items() if pp[1] is not None]
         self.n_pure +=np.sum(purities)
         self.n_heff +=np.sum(list(hit_eff.values()))
         self.n_hits +=len(hit_eff)
@@ -137,23 +152,24 @@ class Efficiency(object):
         if self.n_reco > 0:
             self.purityT = 100. * self.n_pure / (self.n_reco + self.n_clones)
 
-    def __str__(self):
+    def __str__(self) -> str:
         clone_percentage = 0
         if self.n_reco > 0: clone_percentage = 100.*self.n_clones/self.n_reco
 
         hit_eff = 0
         if self.n_hits > 0: hit_eff = 100.*self.n_heff/self.n_hits
 
-        s = "%18s : %8d from %8d (%5.1f%%, %5.1f%%) %8d clones (%6.2f%%), purity: (%6.2f%%, %6.2f%%),  hitEff: (%6.2f%%, %6.2f%%)"%(self.label
-            , self.n_reco, self.n_particles, self.recoeffT, self.avg_recoeff
-            , self.n_clones, clone_percentage, self.purityT
-            , self.avg_purity,self.avg_hiteff, hit_eff)
+        s = (f"{self.label:>18s} : {self.n_reco:8d} from {self.n_particles:8d} "
+             f"({self.recoeffT:5.1f}%, {self.avg_recoeff:5.1f}%) "
+             f"{self.n_clones:8d} clones ({clone_percentage:6.2f}%), "
+             f"purity: ({self.purityT:6.2f}%, {self.avg_purity:6.2f}%),  "
+             f"hitEff: ({self.avg_hiteff:6.2f}%, {hit_eff:6.2f}%)")
         return s
 
-    def __repr__(self):
-        return "%s(%r)" % (self.__class__, self.__dict__)
+    def __repr__(self) -> str:
+        return f"{self.__class__}({self.__dict__!r})"
 
-def update_efficiencies(eff, event, tracks, weights, label, cond):
+def update_efficiencies(eff: Optional[Efficiency], event: validator_event, tracks: List[track], weights: np.ndarray, label: str, cond: Callable[[MCParticle], bool]) -> Optional[Efficiency]:
     #t2p_filtered = {t:(w,p) for t,(w,p) in t2p.iteritems() if (p is None) or cond(p)}
     particles_filtered = {p for p in event.particles if cond(p)}
     pidx_filtered = [-1]
@@ -170,7 +186,7 @@ def update_efficiencies(eff, event, tracks, weights, label, cond):
 
     return eff
 
-def comp_weights(tracks, event):
+def comp_weights(tracks: List[track], event: validator_event) -> np.ndarray:
     """
     Compute w(t,p)
     The fraction of hits a particle p contributes to all hits of a track t.
@@ -193,7 +209,7 @@ def comp_weights(tracks, event):
             w[i,j] = float(nhits_from_p)/nhits
     return w
 
-def hit_purity(tracks, particles, weights):
+def hit_purity(tracks: List[track], particles: Tuple[MCParticle, ...], weights: np.ndarray) -> Tuple[Dict[track, Tuple[float, Optional[MCParticle]]], Dict[MCParticle, Tuple[float, Optional[track]]]]:
     """
     Construct purity and reconstruction tables
     This function generates two dicts. The first stores the purities for all
@@ -229,7 +245,7 @@ def hit_purity(tracks, particles, weights):
             p2t[particles[i]] = (wtp, None)
     return t2p, p2t
 
-def hit_efficinecy(t2p, hit_to_mcp, mcp_to_hits):
+def hit_efficiency(t2p: Dict[track, Tuple[float, Optional[MCParticle]]], hit_to_mcp: Dict[hit, List[MCParticle]], mcp_to_hits: Dict[MCParticle, List[hit]]) -> Dict[Tuple[track, MCParticle], float]:
     """
     Hit efficiency for associated tracks.
     Calculate the hit efficiency for pairs of tracks and their associated
@@ -240,28 +256,28 @@ def hit_efficinecy(t2p, hit_to_mcp, mcp_to_hits):
     hit_to_mcp -- hit to MC particles dictionary from event data structure
     mcp_to_hits -- MC particle to hits dictionary from event data structure
     """
-    hit_eff = {}
-    for track, (_, particle) in iter(t2p.items()):
+    hit_eff: Dict[Tuple[track, MCParticle], float] = {}
+    for track_obj, (_, particle) in t2p.items():
         if particle is None:
             continue
         # for each track that is associated to a particle
 
         # number of hits from particle on track
-        hits_p_on_t = sum([hit_to_mcp[h].count(particle) for h in track.hits])
+        hits_p_on_t = sum([hit_to_mcp[h].count(particle) for h in track_obj.hits])
         # # hits from p on t / total # hits from p
-        hit_eff[(track, particle)] = float(hits_p_on_t)/len(mcp_to_hits[particle])
+        hit_eff[(track_obj, particle)] = float(hits_p_on_t)/len(mcp_to_hits[particle])
     return hit_eff
 
 
 def reconstructed(p2t):
     "Returns all reconstructed tracks"
-    return [t for _,(_,t) in  iter(p2t.items()) if t is not None]
+    return [t for _,(_,t) in p2t.items() if t is not None]
 
 
 def clones(t2p):
     "Returns dictionary of particles that have clones (multiple track assocs)"
     p2t = {}
-    for track, (_, particle) in iter(t2p.items()):
+    for track, (_, particle) in t2p.items():
         if particle is not None:
             # for each associated track
             if particle not in p2t:
@@ -270,11 +286,11 @@ def clones(t2p):
             # add this track to the list of tracks associated with this particle
             p2t[particle].append(track)
     # if more than one track is associated with a particle, it is a clone.
-    return {p:t for p,t in iter(p2t.items()) if len(t) > 1}
+    return {p:t for p,t in p2t.items() if len(t) > 1}
 
 def ghosts(t2p):
     "Return ghosts, i.e. list of tracks with no particle associated"
-    return [t for t,pp in iter(t2p.items()) if pp[1] is None]
+    return [t for t,pp in t2p.items() if pp[1] is None]
 
 def ghost_rate(t2p):
     "Returns the fraction of unassociated tracks (fake tracks) and number of ghosts"
@@ -282,8 +298,8 @@ def ghost_rate(t2p):
     nghosts = len(ghosts(t2p))
     return float(nghosts)/ntracks, nghosts
 
-def validate_print(events_json_data, tracks_list):
-    tracking_data = []
+def validate_print(events_json_data: List[Dict[str, Any]], tracks_list: List[List[track]]) -> None:
+    tracking_data: List[Tuple[validator_event, List[track]]] = []
     for event, tracks in zip(events_json_data, tracks_list):
         tracking_data.append((parse_json_data(event), tracks))
 
@@ -322,8 +338,7 @@ def validate_print(events_json_data, tracks_list):
     nevents = len(tracking_data)
 
     #print("Average reconstruction efficiency: %6.2f%% (%d #tracks of %d reconstructible particles)"%(100*avg_recoeff/nevents, n_allreco, n_allparticles))
-    print("%d tracks including %8d ghosts (%5.1f%%). Event average %5.1f%%"
-        %(n_tracks, n_allghsots, 100.*n_allghsots/n_tracks, 100.*avg_ghost_rate/nevents))
+    print(f"{n_tracks} tracks including {n_allghsots:8d} ghosts ({100.*n_allghsots/n_tracks:5.1f}%). Event average {100.*avg_ghost_rate/nevents:5.1f}%")
     #print("Number of clones: %d"%n_clones)
     #print("Average hit purity: %6.2f%%"%(100*avg_purity/nevents))
     #print("Average hit efficiency: %6.2f%%"%(100*avg_hiteff/nevents))

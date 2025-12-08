@@ -1,4 +1,5 @@
-from event_model.event_model import *
+from typing import Tuple, List
+from event_model.event_model import event, track, hit
 
 class track_following:
   '''The classical solver.
@@ -6,23 +7,24 @@ class track_following:
   It sequentially traverses all module modules, marking
   hits as used in the way.
   '''
-  def __init__(self, max_slopes=(0.7, 0.7), max_tolerance=(0.4, 0.4), max_scatter=0.4):
-    self.__max_slopes = max_slopes
-    self.__max_tolerance = max_tolerance
-    self.__max_scatter = max_scatter
+  def __init__(self, max_slopes: Tuple[float, float] = (0.7, 0.7), max_tolerance: Tuple[float, float] = (0.4, 0.4), max_scatter: float = 0.4) -> None:
+    self.__max_slopes: Tuple[float, float] = max_slopes
+    self.__max_tolerance: Tuple[float, float] = max_tolerance
+    self.__max_scatter: float = max_scatter
 
-    print("Instantiating track_following solver with parameters\n max slopes: %s\n max tolerance: %s\n\
- max scatter: %s\n" % \
- (self.__max_slopes, self.__max_tolerance, self.__max_scatter))
+    print(f"Instantiating track_following solver with parameters\n"
+          f" max slopes: {self.__max_slopes}\n"
+          f" max tolerance: {self.__max_tolerance}\n"
+          f" max scatter: {self.__max_scatter}\n")
 
-  def are_compatible(self, hit_0, hit_1):
+  def are_compatible(self, hit_0: hit, hit_1: hit) -> bool:
     hit_distance = abs(hit_1[2] - hit_0[2])
     dxmax = self.__max_slopes[0] * hit_distance
     dymax = self.__max_slopes[1] * hit_distance
     return abs(hit_1[0] - hit_0[0]) < dxmax and \
            abs(hit_1[1] - hit_0[1]) < dymax
 
-  def check_tolerance(self, hit_0, hit_1, hit_2):
+  def check_tolerance(self, hit_0: hit, hit_1: hit, hit_2: hit) -> bool:
     td = 1.0 / (hit_1.z - hit_0.z)
     txn = hit_1.x - hit_0.x
     tyn = hit_1.y - hit_0.y
@@ -45,7 +47,7 @@ class track_following:
     scatter_condition = scatter < self.__max_scatter
     return tolx_condition and toly_condition and scatter_condition
 
-  def solve(self, event):
+  def solve(self, event: event) -> List[track]:
     # We are searching for tracks
     # We will keep a list of used hits to avoid clones
     weak_tracks = []

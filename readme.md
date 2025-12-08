@@ -6,7 +6,45 @@ based on real data coming from the LHCb detector at CERN.
 
 Think you can make it better? Go ahead and try!
 
->    python3 run_track_reconstruction.py
+## Installation with uv (Recommended)
+
+This package is now compatible with [uv](https://github.com/astral-sh/uv), the fast Python package installer and resolver.
+
+```bash
+# Install uv if you haven't already
+pip install uv
+
+# Create a virtual environment
+uv venv
+
+# Activate the virtual environment
+source .venv/bin/activate  # On Unix/macOS
+# or
+.venv\Scripts\activate  # On Windows
+
+# Install the package
+uv pip install -e .
+```
+
+## Running the reconstruction
+
+```bash
+python run_track_reconstruction.py
+```
+
+Or using the installed command:
+
+```bash
+velopix-track
+```
+
+## Traditional Installation
+
+You can also install using pip:
+
+```bash
+pip install -e .
+```
 
 What is track reconstruction?
 -----------------------------
