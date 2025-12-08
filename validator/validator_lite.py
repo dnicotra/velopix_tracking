@@ -1,4 +1,4 @@
-from typing import List, Dict, Optional, Any, Tuple
+from typing import List, Dict, Optional, Any, Tuple, Callable
 from event_model.event_model import track, hit
 import argparse
 import errno
@@ -120,14 +120,14 @@ class Efficiency:
         self.avg_hiteff = 0.0
         self.add_event(t2p, p2t, particles, event)
 
-    def add_event(self, t2p, p2t, particles, event):
+    def add_event(self, t2p: Dict[track, Tuple[float, Optional[MCParticle]]], p2t: Dict[MCParticle, Tuple[float, Optional[track]]], particles: Tuple[MCParticle, ...], event: validator_event) -> None:
         self.n_events += 1
         self.n_particles += len(particles)
         self.n_reco += len(reconstructed(p2t))
         self.recoeff.append(1.*self.n_reco/self.n_particles)
         self.n_clones += sum([len(t)-1 for t in list(clones(t2p).values())])
         hit_eff = hit_efficiency(t2p, event.hit_to_mcp, event.mcp_to_hits)
-        purities = [pp[0] for _, pp in iter(t2p.items()) if pp[1] is not None]
+        purities = [pp[0] for _, pp in t2p.items() if pp[1] is not None]
         self.n_pure +=np.sum(purities)
         self.n_heff +=np.sum(list(hit_eff.values()))
         self.n_hits +=len(hit_eff)
@@ -158,7 +158,7 @@ class Efficiency:
     def __repr__(self) -> str:
         return f"{self.__class__}({self.__dict__!r})"
 
-def update_efficiencies(eff: Optional[Efficiency], event: validator_event, tracks: List[track], weights: np.ndarray, label: str, cond) -> Optional[Efficiency]:
+def update_efficiencies(eff: Optional[Efficiency], event: validator_event, tracks: List[track], weights: np.ndarray, label: str, cond: Callable[[MCParticle], bool]) -> Optional[Efficiency]:
     #t2p_filtered = {t:(w,p) for t,(w,p) in t2p.iteritems() if (p is None) or cond(p)}
     particles_filtered = {p for p in event.particles if cond(p)}
     pidx_filtered = [-1]
@@ -198,7 +198,7 @@ def comp_weights(tracks: List[track], event: validator_event) -> np.ndarray:
             w[i,j] = float(nhits_from_p)/nhits
     return w
 
-def hit_purity(tracks: List[track], particles: tuple, weights: np.ndarray) -> Tuple[Dict[track, Tuple[float, Optional[MCParticle]]], Dict[MCParticle, Tuple[float, Optional[track]]]]:
+def hit_purity(tracks: List[track], particles: Tuple[MCParticle, ...], weights: np.ndarray) -> Tuple[Dict[track, Tuple[float, Optional[MCParticle]]], Dict[MCParticle, Tuple[float, Optional[track]]]]:
     """
     Construct purity and reconstruction tables
     This function generates two dicts. The first stores the purities for all
@@ -260,13 +260,13 @@ def hit_efficiency(t2p: Dict[track, Tuple[float, Optional[MCParticle]]], hit_to_
 
 def reconstructed(p2t):
     "Returns all reconstructed tracks"
-    return [t for _,(_,t) in  iter(p2t.items()) if t is not None]
+    return [t for _,(_,t) in p2t.items() if t is not None]
 
 
 def clones(t2p):
     "Returns dictionary of particles that have clones (multiple track assocs)"
     p2t = {}
-    for track, (_, particle) in iter(t2p.items()):
+    for track, (_, particle) in t2p.items():
         if particle is not None:
             # for each associated track
             if particle not in p2t:
@@ -275,11 +275,11 @@ def clones(t2p):
             # add this track to the list of tracks associated with this particle
             p2t[particle].append(track)
     # if more than one track is associated with a particle, it is a clone.
-    return {p:t for p,t in iter(p2t.items()) if len(t) > 1}
+    return {p:t for p,t in p2t.items() if len(t) > 1}
 
 def ghosts(t2p):
     "Return ghosts, i.e. list of tracks with no particle associated"
-    return [t for t,pp in iter(t2p.items()) if pp[1] is None]
+    return [t for t,pp in t2p.items() if pp[1] is None]
 
 def ghost_rate(t2p):
     "Returns the fraction of unassociated tracks (fake tracks) and number of ghosts"
@@ -288,7 +288,7 @@ def ghost_rate(t2p):
     return float(nghosts)/ntracks, nghosts
 
 def validate_print(events_json_data: List[Dict[str, Any]], tracks_list: List[List[track]]) -> None:
-    tracking_data: List[tuple] = []
+    tracking_data: List[Tuple[validator_event, List[track]]] = []
     for event, tracks in zip(events_json_data, tracks_list):
         tracking_data.append((parse_json_data(event), tracks))
 

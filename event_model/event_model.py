@@ -17,7 +17,7 @@ class event:
       self.module_zs.append(set())
       for i in range(self.module_prefix_sum[m], self.module_prefix_sum[m + 1]):
         if with_t:
-          self.hits.append(hit(json_data["x"][i], json_data["y"][i], json_data["z"][i], i, m, json_data["t"][i], 1))
+          self.hits.append(hit(json_data["x"][i], json_data["y"][i], json_data["z"][i], i, m, json_data["t"][i], True))
         else:
           self.hits.append(hit(json_data["x"][i], json_data["y"][i], json_data["z"][i], i, m))
         self.module_zs[m].add(json_data["z"][i])
@@ -65,14 +65,14 @@ class hit:
   It may optionally contain the number of the module where
   the hit happened.
   '''
-  def __init__(self, x: float, y: float, z: float, hit_id: int, module: int = -1, t: float = 0, with_t: int = 0) -> None:
+  def __init__(self, x: float, y: float, z: float, hit_id: int, module: int = -1, t: float = 0, with_t: bool = False) -> None:
     self.x: float = x
     self.y: float = y
     self.z: float = z
     self.t: float = t
     self.id: int = hit_id
     self.module_number: int = module
-    self.with_t: bool = bool(with_t)
+    self.with_t: bool = with_t
 
   def __getitem__(self, index: int) -> float:
     if index < 0 or index > 2:

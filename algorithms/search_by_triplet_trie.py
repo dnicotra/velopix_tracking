@@ -14,7 +14,7 @@ def merge_module_pairs(ev: event) -> List[module]:
   module_pairs: List[module] = []
   for m0, m1 in zip(ev.modules[0::2], ev.modules[1::2]):
     module_pairs.append(
-      module(int(m0.module_number // 2),
+      module(m0.module_number // 2,
       m0.z,
       m0.hit_start_index,
       m1.hit_end_index - m0.hit_start_index,
