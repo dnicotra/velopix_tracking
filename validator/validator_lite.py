@@ -1,4 +1,5 @@
 from typing import List, Dict, Optional, Any, Tuple, Callable
+from dataclasses import dataclass, field
 from event_model.event_model import track, hit
 import argparse
 import errno
@@ -30,35 +31,45 @@ class validator_event:
         return self.hits[hit_id]
 
 
+@dataclass(eq=False)
 class MCParticle:
-    """Store information about a Monte-Carlo simulation particle"""
-
-    def __init__(self, pkey: int, pid: int, p: float, pt: float, eta: float, phi: float, charge: int, velohits: List[hit]) -> None:
-        """Construct a new particle from
-
-        its numeric key (arbitrary integer used in input file)
-        its pID (integer providing information on the particle type)
-        its p, pt, eta and phi parameters
-        its assocated velopixel hits"""
-        self.pkey: int = pkey
-        self.pid: int = pid
-        self.velohits: List[hit] = velohits
-        self.p: float = p
-        self.pt: float = pt
-        self.eta: float = eta
-        self.phi: float = phi
-        self.charge: int = charge
-
-        # flags - set them directly after initializing the object
-        self.islong: bool = False
-        self.isdown: bool = False
-        self.isvelo: bool = False
-        self.isut: bool = False
-        self.hasScifi: bool = False
-        self.strange: bool = False
-        self.fromb: bool = False
-        self.fromcharm: bool = False
-        self.over5: bool = abs(self.p) > 5000.
+    """Store information about a Monte-Carlo simulation particle
+    
+    Attributes:
+        pkey: Numeric key (arbitrary integer used in input file)
+        pid: Integer providing information on the particle type
+        p: Momentum
+        pt: Transverse momentum
+        eta: Pseudorapidity
+        phi: Azimuthal angle
+        charge: Particle charge
+        velohits: Associated velopixel hits
+    """
+    pkey: int
+    pid: int
+    p: float
+    pt: float
+    eta: float
+    phi: float
+    charge: int
+    velohits: List[hit] = field(default_factory=list)
+    
+    # flags - set them directly after initializing the object
+    islong: bool = False
+    isdown: bool = False
+    isvelo: bool = False
+    isut: bool = False
+    hasScifi: bool = False
+    strange: bool = False
+    fromb: bool = False
+    fromcharm: bool = False
+    over5: bool = field(default=False, init=False)
+    
+    def __post_init__(self) -> None:
+        self.over5 = abs(self.p) > 5000.
+    
+    def __hash__(self) -> int:
+        return hash(self.pkey)
 
     def __str__(self) -> str:
         s = f"MCParticle {self.pkey}:\n"
@@ -84,7 +95,7 @@ class MCParticle:
 def parse_json_data(json_data: Dict[str, Any]) -> validator_event:
     hits: List[hit] = []
     for hid, (x, y, z) in enumerate(zip(json_data["x"], json_data["y"], json_data["z"])):
-        hits.append(hit(x, y, z, hid))
+        hits.append(hit(x=x, y=y, z=z, id=hid))
     mcp_to_hits: Dict[MCParticle, List[hit]] = {}
     if json_data["montecarlo"]:
         description = json_data["montecarlo"]["description"]

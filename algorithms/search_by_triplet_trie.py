@@ -40,7 +40,7 @@ def check_best_triplets(m0: module, m1: module, m2: module) -> List[Tuple[hit, h
   best_triplets: List[Tuple[hit, hit, hit, float]] = []
   for h0 in m0.hits():
     for h1 in m1.hits():
-      best_h2 = hit(0, 0, 0, -1)
+      best_h2 = hit(x=0, y=0, z=0, id=-1)
       best_scatter = max_scatter
       for h2 in m2.hits():
         scatter = calculate_scatter(h0, h1, h2)
@@ -106,7 +106,7 @@ for event_number in range(0, 1):
       if t.missed_last_module or t.missed_penultimate_module:
         # We missed a module
         # Let's try to find a compatible hit among all hits in the current processing module
-        best_h2 = hit(0, 0, 0, -1)
+        best_h2 = hit(x=0, y=0, z=0, id=-1)
         best_scatter = max_scatter
         hits_m2 = ev.modules[m1.module_number - 1].hits()
         for h2 in hits_m2:
@@ -153,8 +153,8 @@ for event_number in range(0, 1):
 
     # Seeding
     for h0 in compatible_triplets_in_module.keys():
-      best_h1 = hit(0, 0, 0, -1)
-      best_h2 = hit(0, 0, 0, -1)
+      best_h1 = hit(x=0, y=0, z=0, id=-1)
+      best_h2 = hit(x=0, y=0, z=0, id=-1)
       best_scatter = max_scatter
       for h1 in compatible_triplets_in_module[h0].keys():
         (h2, scatter) = compatible_triplets_in_module[h0][h1]

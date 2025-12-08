@@ -1,14 +1,15 @@
 from typing import List, Dict, Tuple
+from dataclasses import dataclass, field
 from event_model.event_model import event, track, hit, module
 
+@dataclass
 class segment:
   '''A segment for the graph dfs.'''
-  def __init__(self, h0: hit, h1: hit, seg_number: int) -> None:
-    self.h0: hit = h0
-    self.h1: hit = h1
-    self.weight: int = 0
-    self.segment_number: int = seg_number
-    self.root_segment: bool = False
+  h0: hit
+  h1: hit
+  segment_number: int
+  weight: int = 0
+  root_segment: bool = False
 
   def __repr__(self) -> str:
     return (f"Segment {self.segment_number}:\n"
@@ -194,7 +195,7 @@ class graph_dfs:
       for module_number, module_candidates in iter(candidates[h0_number].items()):
         for h1_number in range(module_candidates[0], module_candidates[1]):
           if self.are_compatible_in_y(event.hits[h0_number], event.hits[h1_number]):
-            segments.append(segment(event.hits[h0_number], event.hits[h1_number], len(segments)))
+            segments.append(segment(h0=event.hits[h0_number], h1=event.hits[h1_number], segment_number=len(segments)))
             outer_hit_segment_list[h1_number].append(len(segments) - 1)
 
     compatible_segments = [[] for _ in segments]
