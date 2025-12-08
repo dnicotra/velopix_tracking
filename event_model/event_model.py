@@ -53,9 +53,6 @@ class track:
       return NotImplemented
     return self.hits == other.hits
 
-  def __ne__(self, other: object) -> bool:
-    return not self.__eq__(other)
-
   def __hash__(self) -> int:
       return int.from_bytes(hashlib.sha256(
         ''.join([str(h.id) for h in self.hits]).encode('utf-8')).digest(), byteorder='big')
